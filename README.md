@@ -1,0 +1,1 @@
+A particle method for the Boltzmann equation using amortized Green-function sampling.
