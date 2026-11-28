@@ -15,6 +15,6 @@ venv/
 /nohup.out
 /more_data/
 /experiments/
-/data/*/result/
-/data/*/reference(*/
-/data/*/*_points_*.npy
+/data/
+/result/
+/.vscode/

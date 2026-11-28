@@ -1,8 +1,0 @@
-{
-<<<<<<< HEAD
-=======
-    "python-envs.defaultEnvManager": "ms-python.python:conda",
-    "python-envs.defaultPackageManager": "ms-python.python:conda",
-    "python-envs.pythonProjects": []
->>>>>>> 4fdd41ffcab14be87d6206a1ae6c339878b0a33a
-}
