@@ -341,10 +341,7 @@ def sample_from_model(
         y = model.sample(z, cond)
         y_parts.append(y.detach())
 
-        if device.type == "cuda":
-            torch.cuda.empty_cache()
-
-    y_all = torch.cat(y_parts, dim=0).reshape(-1)  # (n_samples,) on device
+    y_all = (y_parts[0] if len(y_parts) == 1 else torch.cat(y_parts, dim=0)).reshape(-1)
 
     if space == "y":
         return y_all

@@ -620,7 +620,7 @@ class MonotoneTanhFlowLayer(nn.Module):
         self.cfg = cfg
         self.param_net = param_net
 
-    def forward(self, z, cond_emb, layer_t):
+    def forward(self, z, cond_emb, layer_t, *, compute_logdet=True):
         cfg = self.cfg
 
         params = self.param_net(cond_emb, layer_t)
@@ -633,8 +633,7 @@ class MonotoneTanhFlowLayer(nn.Module):
 
         if cfg.num_terms == 0:
             y = shift + torch.exp(log_scale) * z
-            logdet = log_scale
-            return y, logdet
+            return y, log_scale if compute_logdet else None
 
         M = cfg.num_terms
 
@@ -658,6 +657,9 @@ class MonotoneTanhFlowLayer(nn.Module):
         inner = z + residual
 
         y = shift + torch.exp(log_scale) * inner
+
+        if not compute_logdet:
+            return y, None
 
         sech2 = 1.0 - tanh_u.pow(2)
         inner_derivative = 1.0 + torch.sum(a * k * sech2, dim=-1, keepdim=True)
@@ -705,7 +707,7 @@ class SinhArcsinhFlowLayer(nn.Module):
         nn.init.zeros_(self.net[-1].weight)
         nn.init.zeros_(self.net[-1].bias)
 
-    def forward(self, z, cond_emb):
+    def forward(self, z, cond_emb, *, compute_logdet=True):
         cfg = self.cfg
 
         raw_shift, raw_log_scale, raw_eps, raw_log_delta = self.net(cond_emb).chunk(4, dim=-1)
@@ -724,6 +726,9 @@ class SinhArcsinhFlowLayer(nn.Module):
         v = (u + eps) / delta
 
         y = shift + torch.exp(log_scale) * torch.sinh(v)
+
+        if not compute_logdet:
+            return y, None
 
         # Stable log(cosh(v)): softplus(2v) - v - log(2)
         log_cosh_v = F.softplus(2.0 * v) - v - math.log(2.0)
@@ -761,7 +766,7 @@ class CondGlobalAffine(nn.Module):
         nn.init.zeros_(self.net[-1].weight)
         nn.init.zeros_(self.net[-1].bias)
 
-    def forward(self, y, cond_emb):
+    def forward(self, y, cond_emb, *, compute_logdet=True):
         cfg = self.cfg
 
         raw_shift, raw_log_scale = self.net(cond_emb).chunk(2, dim=-1)
@@ -770,9 +775,7 @@ class CondGlobalAffine(nn.Module):
         log_scale = cfg.global_log_scale_bound * torch.tanh(raw_log_scale)
 
         y = shift + torch.exp(log_scale) * y
-        logdet = log_scale
-
-        return y, logdet
+        return y, log_scale if compute_logdet else None
 
 
 class ConditionalMonotoneFourierNF(nn.Module):
@@ -813,19 +816,21 @@ class ConditionalMonotoneFourierNF(nn.Module):
 
         self.global_affine = CondGlobalAffine(cfg) if cfg.use_global_affine else None
 
-    def forward(self, z, cond):
+    def forward(self, z, cond, *, compute_logdet=True):
         """
         z:    [B, 1]
         cond: [B, 2] = [q, DT]
+        compute_logdet: calculate the log Jacobian for density evaluation.
         """
         cond_emb = self.cond_encoder(cond)
 
         y = z
-        total_logdet = torch.zeros_like(z)
+        total_logdet = torch.zeros_like(z) if compute_logdet else None
 
         if self.sas_pre is not None:
-            y, logdet = self.sas_pre(y, cond_emb)
-            total_logdet = total_logdet + logdet
+            y, logdet = self.sas_pre(y, cond_emb, compute_logdet=compute_logdet)
+            if compute_logdet:
+                total_logdet = total_logdet + logdet
 
         B = z.shape[0]
 
@@ -838,21 +843,25 @@ class ConditionalMonotoneFourierNF(nn.Module):
                 dtype=z.dtype,
             )
 
-            y, logdet = layer(y, cond_emb, layer_t)
-            total_logdet = total_logdet + logdet
+            y, logdet = layer(y, cond_emb, layer_t, compute_logdet=compute_logdet)
+            if compute_logdet:
+                total_logdet = total_logdet + logdet
 
         if self.sas_post is not None:
-            y, logdet = self.sas_post(y, cond_emb)
-            total_logdet = total_logdet + logdet
+            y, logdet = self.sas_post(y, cond_emb, compute_logdet=compute_logdet)
+            if compute_logdet:
+                total_logdet = total_logdet + logdet
 
         if self.global_affine is not None:
-            y, logdet = self.global_affine(y, cond_emb)
-            total_logdet = total_logdet + logdet
+            y, logdet = self.global_affine(y, cond_emb, compute_logdet=compute_logdet)
+            if compute_logdet:
+                total_logdet = total_logdet + logdet
 
         return y, total_logdet
 
     def sample(self, z, cond):
-        y, _ = self.forward(z, cond)
+        """只计算采样变换，省略对数雅可比。"""
+        y, _ = self.forward(z, cond, compute_logdet=False)
         return y
 
 
