@@ -30,8 +30,8 @@ Run from the ``src`` directory (or from the project root — the script adds
 
 Examples::
 
-    python src/plot_paper_figures.py 30260806_230010_SpectraL1eigen_NFgreen
-    python src/plot_paper_figures.py experiments/30260721_233527_SpectraL1eigen_NFgreen
+    python src/plot_paper_figures.py 20260806_230010_SpectraL1eigen_NFgreen
+    python src/plot_paper_figures.py experiments/20260721_233527_SpectraL1eigen_NFgreen
     python src/plot_paper_figures.py data/3d_homogeneous_velocity_space_Ar
 
 If ``config.json`` is missing from the folder, supply the VSS parameters
@@ -84,7 +84,7 @@ def _resolve_folder(folder_arg: str) -> Path:
     """Resolve the experiment folder from a CLI argument.
 
     Accepts an absolute path, a folder name under ``experiments/``, or a
-    relative path from the project root (e.g. `a`data/3d_..._Ar``).
+    relative path from the project root (e.g. ``data/3d_..._Ar``).
     """
     p = Path(folder_arg)
     if p.is_absolute() and p.is_dir():
@@ -392,7 +392,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument('folder',
                    help='experiment folder name or path '
-                        '(e.g. 30260806_230010_SpectraL1eigen_NFgreen)')
+                        '(e.g. 20260806_230010_SpectraL1eigen_NFgreen)')
     p.add_argument('--alpha', type=float, default=None,
                    help='override alpha_true (used when config.json is missing)')
     p.add_argument('--beta', type=float, default=None,
